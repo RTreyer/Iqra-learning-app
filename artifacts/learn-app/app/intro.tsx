@@ -330,9 +330,10 @@ function Story({ chapter }: { chapter: string | null }) {
           <Icon name="home" size={26} color={yemen.clay} />
         </Pressable>
         <View style={styles.dots} accessible accessibilityLabel={`${index + 1} / ${LAST + 1}`}>
-          {scenes.map((s, i) => (
+          {/* By position: two scenes may share a picture (a station tells two lines on one). */}
+          {scenes.map((_, i) => (
             <View
-              key={s.id}
+              key={i}
               style={[styles.dot, i === index && styles.dotOn, i < index && styles.dotDone]}
             />
           ))}
@@ -372,7 +373,7 @@ function Story({ chapter }: { chapter: string | null }) {
           </HudhudTalking.Provider>
           {/* A new line appears as the new scene comes in. */}
           <Appear
-            key={scene.id}
+            key={index}
             delay={TURN_MS / 3}
             style={styles.bubble}
             onLayout={(e) => setBubble(Math.round(e.nativeEvent.layout.height))}

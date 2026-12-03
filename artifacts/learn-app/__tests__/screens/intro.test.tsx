@@ -186,3 +186,24 @@ test("a station tells where Hudhud is and what to read, then opens the unit", as
   expect(router.replace).toHaveBeenCalledWith(routes.unit("a2"));
   expect(JSON.parse((await AsyncStorage.getItem(SETTINGS_KEY))!).chaptersSeen).toEqual(["a2"]);
 });
+
+test("a station's two lines share one picture without a duplicate key warning", async () => {
+  const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    setParams({ chapter: "a2" });
+    renderIntro();
+    await act(async () => {});
+    expect(screen.getByText(STATIONS.a2.where)).toBeTruthy();
+    const options = Speech.speak.mock.calls.at(-1)![1] as { onDone: () => void };
+    act(() => options.onDone());
+    act(() => jest.advanceTimersByTime(2400 + 1000));
+    // The second line, on the same picture, in its own bubble.
+    expect(screen.getByTestId("intro-scene-station")).toBeTruthy();
+    expect(screen.getByText(STATIONS.a2.ask)).toBeTruthy();
+    expect(spoken()).toEqual([STATIONS.a2.where, STATIONS.a2.ask]);
+    const messages = errors.mock.calls.map((call) => call.map(String).join(" "));
+    expect(messages.filter((m) => /same key/.test(m))).toEqual([]);
+  } finally {
+    errors.mockRestore();
+  }
+});
