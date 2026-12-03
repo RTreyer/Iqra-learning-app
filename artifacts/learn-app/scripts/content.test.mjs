@@ -128,6 +128,27 @@ test("trace lessons have non empty targets", () => {
   }
 });
 
+test("build_word letters show the word joined, and tiles mark the letters that join on", () => {
+  // The letter shows the syllables as one line of text without their tatweel, so together they
+  // must be exactly the word, marks included.
+  const noTatweel = (s) => s.replace(/ـ/g, "");
+  // Letters that never join the letter after them; every other letter does.
+  const NON_JOINING = new Set([..."اأإآٱدذرزوؤةء"]);
+  const lastLetter = (s) => [...s.replace(/[ً-ْٰـ]/g, "")].at(-1);
+  for (const lesson of byType("build_word")) {
+    for (const r of lesson.rounds) {
+      const sentence = r.word.includes(" ");
+      assert.equal(r.syllables.map(noTatweel).join(sentence ? " " : ""), r.word, lesson.id);
+      if (sentence) continue;
+      // A tile is printed as in the book: مُـ joins on, رَا does not, the last one never does.
+      r.syllables.forEach((s, i) => {
+        const joins = i < r.syllables.length - 1 && !NON_JOINING.has(lastLetter(s));
+        assert.equal(s.endsWith("ـ"), joins, `${lesson.id}: ${r.word} tile ${s}`);
+      });
+    }
+  }
+});
+
 test("build_word syllables spell the word and every tile fits the train", () => {
   // Sentence trains load whole words, so the spaces between them do not count either.
   const letters = (s) => s.replace(/[ً-ْـ\s]/g, "");

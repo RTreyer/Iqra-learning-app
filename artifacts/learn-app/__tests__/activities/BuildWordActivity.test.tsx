@@ -3,12 +3,15 @@ import React from "react";
 import {
   BuildWordActivity,
   DEPART_MS,
+  GAP,
+  letterParts,
+  letterText,
   spokenSyllable,
 } from "@/components/activities/BuildWordActivity";
 import { lessonOf, renderActivity } from "@/test-utils/activities";
 
 const speech = jest.requireMock("expo-speech") as { speak: jest.Mock };
-// Round 1: بَيَانُ = بَـ / يَا / نُ, decoy يُو. Round 2: يَدُ = يَـ / دُ, decoys يُ and دَا.
+// Round 1: بَيَانُ = بَـ / يَا / نُ, decoy يُو. Round 2: يَدُ = يَـ / دُ, decoys يُـ and دَا.
 const lesson = lessonOf("u3-3", "build_word");
 
 beforeEach(() => {
@@ -42,12 +45,13 @@ test("loads the syllables in reading order and says the word", () => {
 
   tap("بَـ");
   tap("يَا");
-  expect(screen.getByTestId("slot-0")).toHaveProp("accessibilityLabel", "بَـ");
-  expect(screen.getByTestId("slot-2")).toHaveProp("accessibilityLabel", "؟");
-  expect(screen.getByTestId("slot-1")).toHaveProp("accessibilityLabel", "يَا");
+  // One line of text, so the letters join: بَيَا and the gap line for نُ.
+  expect(screen.getByTestId("letter-word")).toHaveTextContent(`بَيَا${GAP}`);
+  expect(screen.getByTestId("letter-word")).toHaveProp("accessibilityLabel", "بَيَا؟");
   tap("نُ");
 
-  expect(screen.getByText("بَيَانُ")).toBeTruthy();
+  expect(screen.getByTestId("letter-word")).toHaveTextContent("بَيَانُ");
+  expect(screen.getAllByText("بَيَانُ")).toHaveLength(2); // the letter and the result below
   expect(spoken().at(-1)).toContain("بَيَانُ");
   expect(screen.queryByRole("button", { name: "يُو" })).toBeNull();
   expect(onRoundResult).not.toHaveBeenCalled();
@@ -57,7 +61,7 @@ test("a wrong tile shakes, says the needed syllable and costs the round", () => 
   const { onComplete } = render();
   tap("يُو"); // decoy: بَـ was needed (spoken without its tatweel)
   expect(spoken().at(-1)).toBe("بَ");
-  expect(screen.getByTestId("slot-0")).toHaveProp("accessibilityLabel", "؟");
+  expect(screen.getByTestId("slot-0")).toHaveTextContent(GAP);
   tap("بَـ");
   tap("يَا");
   tap("نُ");
@@ -94,12 +98,11 @@ test("complete the word: given syllables are already written, only the gap is lo
       onComplete={onComplete}
     />,
   );
-  expect(screen.getByTestId("slot-1")).toHaveProp("accessibilityLabel", "رُ");
-  expect(screen.getByTestId("slot-0")).toHaveProp("accessibilityLabel", "؟");
+  // قِدْ does not join on, so its gap stands apart from رُ, as د does in the word.
+  expect(screen.getByTestId("letter-word")).toHaveTextContent(`${GAP}\u2009رُ`);
   expect(screen.queryByRole("button", { name: "رُ" })).toBeNull();
   tap("قِدْ");
-  expect(screen.getByTestId("slot-0")).toHaveProp("accessibilityLabel", "قِدْ");
-  expect(screen.getByText("قِدْرُ")).toBeTruthy();
+  expect(screen.getByTestId("letter-word")).toHaveTextContent("قِدْرُ");
 });
 
 test("sentence letter: the words are placed in reading order", () => {
@@ -117,7 +120,23 @@ test("sentence letter: the words are placed in reading order", () => {
   tap("جُبْرَانُ"); // ذَهَبَ comes first
   expect(spoken().at(-1)).toBe("ذَهَبَ");
   for (const word of ["ذَهَبَ", "جُبْرَانُ", "إِلَى", "الْمَسْجِدِ"]) tap(word);
-  expect(screen.getByText("ذَهَبَ جُبْرَانُ إِلَى الْمَسْجِدِ")).toBeTruthy();
+  expect(screen.getByTestId("letter-word")).toHaveTextContent("ذَهَبَ جُبْرَانُ إِلَى الْمَسْجِدِ");
+  expect(screen.getAllByText("ذَهَبَ جُبْرَانُ إِلَى الْمَسْجِدِ")).toHaveLength(2);
   depart();
   expect(onComplete).toHaveBeenCalledWith({ correct: 0, total: 1 });
+});
+
+test("the letter joins its syllables into the word, with a gap line for each open one", () => {
+  const syllables = ["يُـ", "دَا", "رُ"];
+  expect(letterText(letterParts(syllables, () => true))).toBe("يُدَارُ");
+  // دَا does not join on: its gap is kept apart from رُ.
+  expect(letterText(letterParts(syllables, (i) => i !== 1))).toBe(`يُ${GAP}\u2009رُ`);
+  // يُـ joins on: its gap runs into دَا.
+  expect(letterText(letterParts(syllables, (i) => i !== 0))).toBe(`${GAP}دَارُ`);
+  // Open gaps side by side stand apart, so the child sees how many are missing.
+  expect(letterText(letterParts(syllables, () => false))).toBe(`${GAP} ${GAP} ${GAP}`);
+  // Sentences keep the spaces between their words.
+  expect(letterText(letterParts(["ذَهَبَ", "جُبْرَانُ"], () => true, true))).toBe(
+    "ذَهَبَ جُبْرَانُ",
+  );
 });
